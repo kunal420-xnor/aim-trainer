@@ -1,0 +1,23 @@
+{
+  "name": "aim-trainer",
+  "version": "1.0.0",
+  "description": "Free aim trainer to improve your mouse accuracy and reaction time",
+  "main": "index.html",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kunal420-xnor/aim-trainer.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/kunal420-xnor/aim-trainer/issues"
+  },
+  "homepage": "https://github.com/kunal420-xnor/aim-trainer#readme",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
