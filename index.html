@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aim Trainer — Improve your mouse accuracy</title>
+  <meta name="description" content="Free aim trainer to improve your mouse accuracy and reaction time. 4 game modes including classic, precision, speed and tracking.">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#c0392b">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; color: #1C2833; min-height: 100vh; }
+    header { background: #fff; border-bottom: 1px solid #e5e5e0; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+    header h1 { font-size: 18px; font-weight: 600; color: #c0392b; }
+    header p { font-size: 13px; color: #888; }
+    .main { max-width: 680px; margin: 0 auto; padding: 1.5rem 1rem; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+    .stat { background: #fff; border-radius: 10px; padding: 0.75rem 1rem; text-align: center; border: 1px solid #eee; }
+    .stat-label { font-size: 11px; color: #999; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-value { font-size: 22px; font-weight: 600; color: #1C2833; }
+    .arena { width: 100%; height: 340px; background: #1a1a2e; border-radius: 14px; position: relative; overflow: hidden; cursor: crosshair; user-select: none; }
+    .arena-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; pointer-events: none; }
+    .arena-msg h2 { font-size: 20px; font-weight: 600; color: #fff; }
+    .arena-msg p { font-size: 14px; color: rgba(255,255,255,0.5); }
+    .target-circle { position: absolute; border-radius: 50%; cursor: crosshair; transform: translate(-50%, -50%); }
+    .miss-flash { position: absolute; width: 8px; height: 8px; background: rgba(255,100,100,0.7); border-radius: 50%; transform: translate(-50%,-50%); pointer-events: none; animation: fadeout 0.4s forwards; }
+    @keyframes fadeout { to { opacity: 0; transform: translate(-50%,-50%) scale(2); } }
+    .hit-flash { position: absolute; border-radius: 50%; transform: translate(-50%,-50%); pointer-events: none; animation: hitout 0.3s forwards; border: 2px solid rgba(255,255,255,0.8); }
+    @keyframes hitout { to { opacity: 0; transform: translate(-50%,-50%) scale(2.5); } }
+    .hud { position: absolute; top: 10px; left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; }
+    .hud-item { font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.8); background: rgba(0,0,0,0.4); padding: 3px 10px; border-radius: 999px; }
+    .controls { display: flex; gap: 10px; margin-top: 1rem; align-items: center; flex-wrap: wrap; }
+    .btn { padding: 8px 20px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #1C2833; font-size: 14px; cursor: pointer; font-weight: 500; }
+    .btn:hover { background: #f5f5f0; }
+    .btn.primary { background: #c0392b; color: #fff; border-color: transparent; }
+    .btn.primary:hover { background: #a93226; }
+    select { font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #1C2833; }
+    .accuracy-bar-wrap { margin-top: 1.5rem; }
+    .accuracy-bar-wrap label { font-size: 13px; color: #888; display: block; margin-bottom: 6px; }
+    .acc-bar { height: 8px; background: #eee; border-radius: 999px; overflow: hidden; }
+    .acc-fill { height: 100%; background: #1D9E75; border-radius: 999px; transition: width 0.3s; }
+    .rating { margin-top: 1.5rem; background: #fff; border-radius: 10px; padding: 1rem; border: 1px solid #eee; font-size: 14px; color: #555; text-align: center; display: none; }
+    .rating strong { color: #1C2833; }
+    @media (max-width: 480px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Aim Trainer</h1>
+    <p>Improve your mouse accuracy</p>
+  </div>
+</header>
+
+<div class="main">
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Hits</div><div class="stat-value" id="hits">0</div></div>
+    <div class="stat"><div class="stat-label">Misses</div><div class="stat-value" id="misses" style="color:#c0392b">0</div></div>
+    <div class="stat"><div class="stat-label">Accuracy</div><div class="stat-value" id="acc">—</div></div>
+    <div class="stat"><div class="stat-label">Score</div><div class="stat-value" id="score" style="color:#1D9E75">0</div></div>
+  </div>
+
+  <div class="arena" id="arena">
+    <div class="hud" id="hud" style="display:none">
+      <span class="hud-item" id="timerHud">30s</span>
+      <span class="hud-item" id="streakHud">Streak: 0</span>
+      <span class="hud-item" id="modeHud">Classic</span>
+    </div>
+    <div class="arena-msg" id="arenaMsg">
+      <h2>Aim Trainer</h2>
+      <p>Select mode and click Start</p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="startBtn" onclick="startGame()">Start</button>
+    <button class="btn" onclick="resetGame()">Reset</button>
+    <select id="modeSelect" onchange="changeMode()">
+      <option value="classic">Classic</option>
+      <option value="precision">Precision (small targets)</option>
+      <option value="speed">Speed (fast disappear)</option>
+      <option value="tracking">Tracking (moving targets)</option>
+    </select>
+  </div>
+
+  <div class="accuracy-bar-wrap">
+    <label>Accuracy <span id="accPct">0%</span></label>
+    <div class="acc-bar"><div class="acc-fill" id="accFill" style="width:0%"></div></div>
+  </div>
+
+  <div class="rating" id="rating"></div>
+</div>
+
+<script>
+let state='idle', hits=0, misses=0, score=0, streak=0, bestStreak=0;
+let timeLeft=30, timerInterval=null, activeTarget=null;
+let moveInterval=null, shrinkInterval=null, mode='classic', spawnTime=0;
+
+const arena=document.getElementById('arena');
+const arenaMsg=document.getElementById('arenaMsg');
+const hud=document.getElementById('hud');
+
+const MODES={
+  classic:  {size:[40,70],life:2500,move:false,label:'Classic'},
+  precision:{size:[18,35],life:2000,move:false,label:'Precision'},
+  speed:    {size:[35,55],life:1200,move:false,label:'Speed'},
+  tracking: {size:[45,65],life:9999,move:true, label:'Tracking'},
+};
+
+function changeMode(){mode=document.getElementById('modeSelect').value;}
+
+function startGame(){
+  if(state==='playing')return;
+  state='playing'; timeLeft=30;
+  arenaMsg.style.display='none'; hud.style.display='flex';
+  document.getElementById('modeHud').textContent=MODES[mode].label;
+  document.getElementById('rating').style.display='none';
+  updateHud(); spawnTarget();
+  timerInterval=setInterval(()=>{timeLeft--;updateHud();if(timeLeft<=0)endGame();},1000);
+  arena.addEventListener('click',onArenaClick);
+}
+
+function endGame(){
+  state='idle';
+  clearInterval(timerInterval);clearInterval(moveInterval);clearInterval(shrinkInterval);
+  if(activeTarget){activeTarget.remove();activeTarget=null;}
+  arena.removeEventListener('click',onArenaClick);
+  hud.style.display='none'; arenaMsg.style.display='flex';
+  const total=hits+misses;
+  const accVal=total?Math.round(hits/total*100):0;
+  arenaMsg.innerHTML=`<div style="text-align:center"><h2 style="color:#fff">Time's up!</h2><p style="color:rgba(255,255,255,0.5)">Score: ${score} &nbsp;·&nbsp; Accuracy: ${accVal}% &nbsp;·&nbsp; Best streak: ${bestStreak}</p></div>`;
+  document.getElementById('startBtn').textContent='Play again';
+  showRating(accVal);
+}
+
+function showRating(acc){
+  const r=document.getElementById('rating');
+  let label;
+  if(acc>=90)label='Pro aim — you belong in esports';
+  else if(acc>=75)label='Above average — keep grinding';
+  else if(acc>=60)label='Average — practice makes perfect';
+  else label='Keep practicing — aim improves fast';
+  r.style.display='block';
+  r.innerHTML=`<strong>${acc}% accuracy</strong> — ${label}. Best streak: <strong>${bestStreak}</strong>`;
+}
+
+function resetGame(){
+  state='idle';
+  clearInterval(timerInterval);clearInterval(moveInterval);clearInterval(shrinkInterval);
+  if(activeTarget){activeTarget.remove();activeTarget=null;}
+  arena.removeEventListener('click',onArenaClick);
+  hits=0;misses=0;score=0;streak=0;bestStreak=0;timeLeft=30;
+  ['hits','misses','score'].forEach(id=>document.getElementById(id).textContent='0');
+  document.getElementById('acc').textContent='—';
+  document.getElementById('accFill').style.width='0%';
+  document.getElementById('accPct').textContent='0%';
+  hud.style.display='none'; arenaMsg.style.display='flex';
+  arenaMsg.innerHTML='<h2>Aim Trainer</h2><p>Select mode and click Start</p>';
+  document.getElementById('startBtn').textContent='Start';
+  document.getElementById('rating').style.display='none';
+}
+
+function updateHud(){
+  document.getElementById('timerHud').textContent=timeLeft+'s';
+  document.getElementById('streakHud').textContent='Streak: '+streak;
+}
+
+function spawnTarget(){
+  if(state!=='playing')return;
+  clearInterval(moveInterval);clearInterval(shrinkInterval);
+  if(activeTarget){activeTarget.remove();activeTarget=null;}
+  const cfg=MODES[mode];
+  const size=Math.round(cfg.size[0]+Math.random()*(cfg.size[1]-cfg.size[0]));
+  const pad=size/2+10;
+  const x=pad+Math.random()*(arena.offsetWidth-pad*2);
+  const y=pad+Math.random()*(arena.offsetHeight-pad*2);
+  const t=document.createElement('div');
+  t.className='target-circle';
+  t.style.cssText=`width:${size}px;height:${size}px;left:${x}px;top:${y}px;background:radial-gradient(circle at 35% 35%, #ff6b6b, #c0392b);box-shadow:0 0 0 3px rgba(255,255,255,0.15),0 0 12px rgba(192,57,43,0.6);border:2px solid rgba(255,255,255,0.3);`;
+  const dot=document.createElement('div');
+  dot.style.cssText=`width:6px;height:6px;background:#fff;border-radius:50%;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);opacity:0.6;`;
+  t.appendChild(dot);
+  spawnTime=Date.now();
+  t.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(state!=='playing')return;
+    const rt=Date.now()-spawnTime;
+    const pts=Math.max(10,Math.round(500/(rt/100+1)));
+    hits++;score+=pts;streak++;
+    if(streak>bestStreak)bestStreak=streak;
+    showHit(parseFloat(t.style.left),parseFloat(t.style.top),size,pts);
+    updateStats();spawnTarget();
+  });
+  if(cfg.life<9999){
+    let life=cfg.life;
+    shrinkInterval=setInterval(()=>{
+      life-=50;
+      const pct=Math.max(0,life/cfg.life);
+      t.style.opacity=0.4+pct*0.6;
+      if(life<=0){clearInterval(shrinkInterval);if(t.parentNode){t.remove();activeTarget=null;misses++;streak=0;updateStats();spawnTarget();}}
+    },50);
+  }
+  if(cfg.move){
+    let vx=(Math.random()-0.5)*3,vy=(Math.random()-0.5)*3;
+    moveInterval=setInterval(()=>{
+      if(!t.parentNode){clearInterval(moveInterval);return;}
+      let nx=parseFloat(t.style.left)+vx,ny=parseFloat(t.style.top)+vy;
+      const half=size/2;
+      if(nx-half<0||nx+half>arena.offsetWidth)vx*=-1;
+      if(ny-half<0||ny+half>arena.offsetHeight)vy*=-1;
+      t.style.left=Math.max(half,Math.min(arena.offsetWidth-half,nx))+'px';
+      t.style.top=Math.max(half,Math.min(arena.offsetHeight-half,ny))+'px';
+    },16);
+  }
+  arena.appendChild(t);activeTarget=t;
+}
+
+function onArenaClick(e){
+  if(e.target===arena||e.target.classList.contains('arena-msg')||e.target.closest('.arena-msg')){
+    misses++;streak=0;showMiss(e.offsetX,e.offsetY);updateStats();
+  }
+}
+
+function showMiss(x,y){
+  const m=document.createElement('div');
+  m.className='miss-flash';m.style.left=x+'px';m.style.top=y+'px';
+  arena.appendChild(m);setTimeout(()=>m.remove(),400);
+}
+
+function showHit(x,y,size,pts){
+  const h=document.createElement('div');
+  h.className='hit-flash';
+  h.style.cssText=`left:${x}px;top:${y}px;width:${size}px;height:${size}px;`;
+  arena.appendChild(h);
+  const label=document.createElement('div');
+  label.style.cssText=`position:absolute;left:${x}px;top:${y-20}px;transform:translateX(-50%);font-size:13px;font-weight:500;color:#5DCAA5;pointer-events:none;animation:fadeout 0.6s forwards;`;
+  label.textContent='+'+pts;
+  arena.appendChild(label);
+  setTimeout(()=>{h.remove();label.remove();},600);
+}
+
+function updateStats(){
+  const total=hits+misses;
+  const accVal=total?Math.round(hits/total*100):0;
+  document.getElementById('hits').textContent=hits;
+  document.getElementById('misses').textContent=misses;
+  document.getElementById('score').textContent=score;
+  document.getElementById('acc').textContent=accVal+'%';
+  document.getElementById('accFill').style.width=accVal+'%';
+  document.getElementById('accPct').textContent=accVal+'%';
+  updateHud();
+}
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+</script>
+</body>
+</html>
